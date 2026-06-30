@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retos Matemáticos – GameVault</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500&display=swap');
+  :root{--bg:#0e1117;--card:#161b26;--accent:#66c0f4;--border:#2a3a4a;--text:#c7d5e0;--dim:#7a9bb5;--yellow:#f0b429;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+  header{height:54px;background:linear-gradient(to bottom,#171d25,#1b2838);border-bottom:1px solid #0d1520;display:flex;align-items:center;justify-content:space-between;padding:0 24px;}
+  .logo{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:2px;text-decoration:none;}
+  .logo span{color:var(--accent);}
+  .back-btn{background:rgba(102,192,244,.12);border:1px solid var(--border);color:var(--accent);padding:6px 14px;border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;letter-spacing:.5px;transition:background .2s;}
+  .back-btn:hover{background:rgba(102,192,244,.22);}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;padding:30px 16px;}
+  h1{font-family:'Rajdhani',sans-serif;font-size:32px;font-weight:700;color:#fff;letter-spacing:2px;margin-bottom:4px;}
+  .subtitle{color:var(--dim);font-size:13px;margin-bottom:18px;}
+  .hud{display:flex;gap:16px;margin-bottom:22px;flex-wrap:wrap;justify-content:center;}
+  .hud-item{background:var(--card);border:1px solid var(--border);border-radius:5px;padding:8px 16px;text-align:center;}
+  .hud-label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;}
+  .hud-val{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--accent);}
+  .game-area{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:32px 40px;width:min(460px,100%);display:flex;flex-direction:column;align-items:center;gap:20px;}
+  .diff-row{display:flex;gap:8px;margin-bottom:4px;}
+  .diff-btn{background:var(--bg);border:1px solid var(--border);color:var(--dim);padding:6px 14px;border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;}
+  .diff-btn.active,.diff-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .progress-bar{width:100%;height:6px;background:#0d1520;border-radius:3px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(to right,var(--accent),#3388cc);border-radius:3px;transition:width .1s linear;}
+  .question-box{font-family:'Rajdhani',sans-serif;font-size:44px;font-weight:700;color:#fff;text-align:center;letter-spacing:2px;min-height:60px;display:flex;align-items:center;justify-content:center;}
+  .options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;}
+  .opt-btn{background:#0f1922;border:2px solid var(--border);color:var(--text);padding:16px;border-radius:6px;font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;cursor:pointer;transition:all .15s;text-align:center;}
+  .opt-btn:hover:not(:disabled){border-color:var(--accent);background:#1a2e3a;color:#fff;}
+  .opt-btn.correct{border-color:#3ddc3d;background:#0d2a1a;color:#3ddc3d;}
+  .opt-btn.wrong{border-color:#dc3d3d;background:#2a0d0d;color:#dc3d3d;}
+  .opt-btn:disabled{cursor:default;}
+  .feedback{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;min-height:28px;text-align:center;}
+  .feedback.ok{color:#3ddc3d;}
+  .feedback.err{color:#dc3d3d;}
+  .btn{background:linear-gradient(to bottom,#75b022,#588a1b);color:#fff;border:none;padding:9px 26px;border-radius:3px;font-size:13px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:.5px;transition:filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .streak{display:flex;gap:4px;min-height:20px;}
+  .streak-dot{width:12px;height:12px;border-radius:50%;background:var(--border);}
+  .streak-dot.on{background:var(--yellow);}
+  #msg{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:50;}
+  .msg-box{background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:40px 50px;text-align:center;max-width:380px;}
+  .msg-box h2{font-family:'Rajdhani',sans-serif;font-size:32px;color:var(--accent);margin-bottom:10px;}
+  .msg-box p{color:var(--text);margin-bottom:22px;line-height:1.6;}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="index.html">Game<span>Vault</span></a>
+  <a class="back-btn" href="index.html">← Volver a la tienda</a>
+</header>
+<main>
+  <h1>🧮 RETOS MATEMÁTICOS</h1>
+  <p class="subtitle">Responde rápido y acumula puntos</p>
+  <div class="hud">
+    <div class="hud-item"><div class="hud-label">Puntos</div><div class="hud-val" id="score">0</div></div>
+    <div class="hud-item"><div class="hud-label">Ronda</div><div class="hud-val" id="round">1/10</div></div>
+    <div class="hud-item"><div class="hud-label">Correctas</div><div class="hud-val" id="correct">0</div></div>
+    <div class="hud-item"><div class="hud-label">Racha</div><div class="hud-val" id="streak">0🔥</div></div>
+  </div>
+
+  <div class="game-area">
+    <div class="diff-row">
+      <button class="diff-btn active" onclick="setDiff('easy',this)">Fácil</button>
+      <button class="diff-btn" onclick="setDiff('medium',this)">Medio</button>
+      <button class="diff-btn" onclick="setDiff('hard',this)">Difícil</button>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog" style="width:100%"></div></div>
+    <div class="question-box" id="question">¿Listo?</div>
+    <div class="streak" id="streak-dots"></div>
+    <div class="options-grid" id="opts"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="btn" onclick="startGame()">Nueva Partida</button>
+  </div>
+</main>
+
+<div id="msg">
+  <div class="msg-box">
+    <h2 id="msg-title"></h2>
+    <p id="msg-body"></p>
+    <button class="btn" onclick="document.getElementById('msg').style.display='none';startGame()">JUGAR DE NUEVO</button>
+  </div>
+</div>
+
+<script>
+let diff='easy',score=0,round=0,correct=0,streak=0,maxRounds=10,timeLeft,timerInterval,answers=[];
+const TOTAL_TIME=15;
+
+function setDiff(d,btn){
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  diff=d;startGame();
+}
+
+function genQuestion(){
+  let a,b,op,ans;
+  if(diff==='easy'){
+    a=rnd(1,20);b=rnd(1,20);
+    op=['+','-'][rnd(0,2)];
+    ans=op==='+'?a+b:a-b;
+  } else if(diff==='medium'){
+    a=rnd(2,12);b=rnd(2,12);
+    op=['×','÷','+'][rnd(0,3)];
+    if(op==='×'){ans=a*b;}
+    else if(op==='÷'){ans=a;b=rnd(1,10);a=ans*b;}
+    else{a=rnd(10,99);b=rnd(10,99);ans=a+b;}
+  } else {
+    a=rnd(10,50);b=rnd(10,50);
+    op=['×','-','+'][rnd(0,3)];
+    if(op==='×'){a=rnd(2,15);b=rnd(2,15);ans=a*b;}
+    else if(op==='-'){ans=a-b;}
+    else{ans=a+b;}
+  }
+  return{text:`${a} ${op} ${b}`,ans};
+}
+
+function rnd(min,max){return Math.floor(Math.random()*(max-min))+min;}
+
+function shuffle(a){return a.sort(()=>Math.random()-.5);}
+
+function startGame(){
+  clearInterval(timerInterval);
+  score=0;round=0;correct=0;streak=0;
+  updateHUD();
+  nextQuestion();
+}
+
+function nextQuestion(){
+  if(round>=maxRounds){endGame();return;}
+  round++;
+  clearInterval(timerInterval);
+  timeLeft=TOTAL_TIME;
+  updateProgress();
+  const q=genQuestion();
+  document.getElementById('question').textContent=q.text+' = ?';
+  document.getElementById('feedback').textContent='';
+  document.getElementById('feedback').className='feedback';
+  // Generate options
+  const correct_ans=q.ans;
+  let opts=new Set([correct_ans]);
+  while(opts.size<4){
+    const delta=rnd(1,Math.max(5,Math.abs(correct_ans)*0.4+3));
+    opts.add(correct_ans+(Math.random()>.5?delta:-delta));
+  }
+  const optArr=shuffle([...opts]);
+  const grid=document.getElementById('opts');
+  grid.innerHTML='';
+  optArr.forEach(v=>{
+    const btn=document.createElement('button');
+    btn.className='opt-btn';
+    btn.textContent=v;
+    btn.onclick=()=>answer(btn,v,correct_ans,q);
+    grid.appendChild(btn);
+  });
+  updateStreakDots();
+  updateHUD();
+  timerInterval=setInterval(()=>{
+    timeLeft-=0.1;
+    updateProgress();
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      timeoutQ(correct_ans);
+    }
+  },100);
+}
+
+function answer(btn,val,ans,q){
+  clearInterval(timerInterval);
+  document.querySelectorAll('.opt-btn').forEach(b=>b.disabled=true);
+  if(val===ans){
+    btn.classList.add('correct');
+    const bonus=Math.round(timeLeft/TOTAL_TIME*100);
+    score+=10+bonus+(streak>=3?20:0);
+    correct++;streak++;
+    document.getElementById('feedback').textContent=`✓ ¡Correcto! +${10+bonus}pts${streak>=3?' 🔥RACHA':''}`;
+    document.getElementById('feedback').className='feedback ok';
+  } else {
+    btn.classList.add('wrong');
+    // show right
+    document.querySelectorAll('.opt-btn').forEach(b=>{if(parseInt(b.textContent)===ans)b.classList.add('correct');});
+    streak=0;
+    document.getElementById('feedback').textContent=`✗ Era ${ans}`;
+    document.getElementById('feedback').className='feedback err';
+  }
+  updateHUD();
+  setTimeout(nextQuestion,900);
+}
+
+function timeoutQ(ans){
+  document.querySelectorAll('.opt-btn').forEach(b=>{b.disabled=true;if(parseInt(b.textContent)===ans)b.classList.add('correct');});
+  streak=0;
+  document.getElementById('feedback').textContent=`⏰ Tiempo! Era ${ans}`;
+  document.getElementById('feedback').className='feedback err';
+  updateHUD();
+  setTimeout(nextQuestion,900);
+}
+
+function updateHUD(){
+  document.getElementById('score').textContent=score;
+  document.getElementById('round').textContent=`${round}/${maxRounds}`;
+  document.getElementById('correct').textContent=correct;
+  document.getElementById('streak').textContent=streak+'🔥';
+}
+
+function updateProgress(){
+  document.getElementById('prog').style.width=(timeLeft/TOTAL_TIME*100)+'%';
+  const pct=timeLeft/TOTAL_TIME;
+  const r=pct>.5?102:255,g=pct>.5?192:Math.round(pct*2*192),b=pct>.5?244:50;
+  document.getElementById('prog').style.background=`rgb(${r},${g},${b})`;
+}
+
+function updateStreakDots(){
+  const d=document.getElementById('streak-dots');
+  d.innerHTML='';
+  for(let i=0;i<5;i++){
+    const dot=document.createElement('div');
+    dot.className='streak-dot'+(i<streak?' on':'');
+    d.appendChild(dot);
+  }
+}
+
+function endGame(){
+  const pct=Math.round(correct/maxRounds*100);
+  let grade=pct>=90?'⭐ Excelente':pct>=70?'👍 Muy bien':pct>=50?'😐 Bien':'😅 Sigue practicando';
+  document.getElementById('msg-title').textContent='📊 Resultado Final';
+  document.getElementById('msg-body').textContent=`${grade}\nPuntos: ${score} | Correctas: ${correct}/${maxRounds} (${pct}%)`;
+  document.getElementById('msg').style.display='flex';
+}
+
+startGame();
+</script>
+</body>
+</html>

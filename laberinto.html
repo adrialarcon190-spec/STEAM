@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laberinto – GameVault</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;500&display=swap');
+  :root{--bg:#0e1117;--card:#161b26;--accent:#66c0f4;--border:#2a3a4a;--text:#c7d5e0;--dim:#7a9bb5;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+  header{height:54px;background:linear-gradient(to bottom,#171d25,#1b2838);border-bottom:1px solid #0d1520;display:flex;align-items:center;justify-content:space-between;padding:0 24px;}
+  .logo{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:2px;text-decoration:none;}
+  .logo span{color:var(--accent);}
+  .back-btn{background:rgba(102,192,244,.12);border:1px solid var(--border);color:var(--accent);padding:6px 14px;border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;letter-spacing:.5px;transition:background .2s;}
+  .back-btn:hover{background:rgba(102,192,244,.22);}
+  main{flex:1;display:flex;flex-direction:column;align-items:center;padding:30px 16px;}
+  h1{font-family:'Rajdhani',sans-serif;font-size:32px;font-weight:700;color:#fff;letter-spacing:2px;margin-bottom:4px;}
+  .subtitle{color:var(--dim);font-size:13px;margin-bottom:18px;}
+  .hud{display:flex;gap:24px;margin-bottom:18px;}
+  .hud-item{background:var(--card);border:1px solid var(--border);border-radius:5px;padding:8px 18px;text-align:center;}
+  .hud-label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;}
+  .hud-val{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--accent);}
+  canvas{border:2px solid var(--border);border-radius:6px;background:#05080d;box-shadow:0 0 30px rgba(102,192,244,.1);}
+  .controls{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .btn{background:linear-gradient(to bottom,#75b022,#588a1b);color:#fff;border:none;padding:9px 22px;border-radius:3px;font-size:13px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:.5px;transition:filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn-sec{background:rgba(102,192,244,.12);border:1px solid var(--border);color:var(--accent);}
+  .btn-sec:hover{background:rgba(102,192,244,.22);filter:none;}
+  .tip{color:var(--dim);font-size:12px;margin-top:14px;text-align:center;line-height:1.7;}
+  #msg{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:50;}
+  .msg-box{background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:40px 50px;text-align:center;}
+  .msg-box h2{font-family:'Rajdhani',sans-serif;font-size:32px;color:var(--accent);margin-bottom:10px;}
+  .msg-box p{color:var(--text);margin-bottom:22px;}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="index.html">Game<span>Vault</span></a>
+  <a class="back-btn" href="index.html">← Volver a la tienda</a>
+</header>
+<main>
+  <h1>🌀 LABERINTO</h1>
+  <p class="subtitle">Encuentra la salida antes de que termine el tiempo</p>
+  <div class="hud">
+    <div class="hud-item"><div class="hud-label">Tiempo</div><div class="hud-val" id="timer">60</div></div>
+    <div class="hud-item"><div class="hud-label">Nivel</div><div class="hud-val" id="level">1</div></div>
+    <div class="hud-item"><div class="hud-label">Puntos</div><div class="hud-val" id="score">0</div></div>
+  </div>
+  <canvas id="c" width="420" height="420"></canvas>
+  <div class="controls">
+    <button class="btn" onclick="startGame()">Nueva partida</button>
+    <button class="btn btn-sec" onclick="togglePause()">Pausa</button>
+  </div>
+  <p class="tip">Usa las flechas del teclado o WASD para mover al jugador.<br>Llega a la salida 🟢 antes de que se acabe el tiempo.</p>
+</main>
+
+<div id="msg">
+  <div class="msg-box">
+    <h2 id="msg-title"></h2>
+    <p id="msg-body"></p>
+    <button class="btn" onclick="closeMsg()">CONTINUAR</button>
+  </div>
+</div>
+
+<script>
+const C = document.getElementById('c');
+const ctx = C.getContext('2d');
+const CELL = 28, COLS = 15, ROWS = 15;
+let grid=[], player={x:0,y:0}, exit={x:0,y:0}, timer=60, level=1, score=0, interval, paused=false, running=false;
+
+// Maze generation (Recursive Backtracker)
+function genMaze(){
+  grid = Array.from({length:ROWS}, ()=>Array.from({length:COLS},()=>({n:true,s:true,e:true,w:true,visited:false})));
+  const stack=[];
+  let cx=0,cy=0;
+  grid[cy][cx].visited=true;
+  stack.push([cx,cy]);
+  const dirs=[['n',0,-1],['s',0,1],['e',1,0],['w',-1,0]];
+  const opp={n:'s',s:'n',e:'w',w:'e'};
+  while(stack.length){
+    let [x,y]=stack[stack.length-1];
+    let nbrs=dirs.filter(([d,dx,dy])=>{
+      let nx=x+dx,ny=y+dy;
+      return nx>=0&&nx<COLS&&ny>=0&&ny<ROWS&&!grid[ny][nx].visited;
+    });
+    if(!nbrs.length){stack.pop();continue;}
+    let [d,dx,dy]=nbrs[Math.floor(Math.random()*nbrs.length)];
+    let nx=x+dx,ny=y+dy;
+    grid[y][x][d]=false;
+    grid[ny][nx][opp[d]]=false;
+    grid[ny][nx].visited=true;
+    stack.push([nx,ny]);
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,C.width,C.height);
+  const ox=(C.width-COLS*CELL)/2, oy=(C.height-ROWS*CELL)/2;
+  // Background
+  ctx.fillStyle='#05080d'; ctx.fillRect(0,0,C.width,C.height);
+  // Cells
+  ctx.strokeStyle='#1e3a52'; ctx.lineWidth=1.5;
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      let x=ox+c*CELL, y=oy+r*CELL;
+      let cell=grid[r][c];
+      ctx.beginPath();
+      if(cell.n){ctx.moveTo(x,y);ctx.lineTo(x+CELL,y);}
+      if(cell.s){ctx.moveTo(x,y+CELL);ctx.lineTo(x+CELL,y+CELL);}
+      if(cell.w){ctx.moveTo(x,y);ctx.lineTo(x,y+CELL);}
+      if(cell.e){ctx.moveTo(x+CELL,y);ctx.lineTo(x+CELL,y+CELL);}
+      ctx.stroke();
+    }
+  }
+  // Exit glow
+  let ex=ox+exit.x*CELL+2, ey=oy+exit.y*CELL+2;
+  let g=ctx.createRadialGradient(ex+CELL/2-2,ey+CELL/2-2,2,ex+CELL/2-2,ey+CELL/2-2,CELL);
+  g.addColorStop(0,'rgba(91,194,91,.5)');g.addColorStop(1,'transparent');
+  ctx.fillStyle=g; ctx.fillRect(ex-6,ey-6,CELL+10,CELL+10);
+  ctx.fillStyle='#3ddc3d'; ctx.beginPath(); ctx.arc(ex+CELL/2-2,ey+CELL/2-2,CELL*.28,0,Math.PI*2); ctx.fill();
+  // Player
+  let px=ox+player.x*CELL+2, py=oy+player.y*CELL+2;
+  let pg=ctx.createRadialGradient(px+CELL/2-2,py+CELL/2-2,1,px+CELL/2-2,py+CELL/2-2,CELL*.35);
+  pg.addColorStop(0,'#a0d8ff');pg.addColorStop(1,'#3399cc');
+  ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(px+CELL/2-2,py+CELL/2-2,CELL*.3,0,Math.PI*2); ctx.fill();
+}
+
+function move(dx,dy){
+  if(!running||paused)return;
+  let {x,y}=player;
+  let cell=grid[y][x];
+  if(dx===1&&!cell.e)player.x++;
+  if(dx===-1&&!cell.w)player.x--;
+  if(dy===1&&!cell.s)player.y++;
+  if(dy===-1&&!cell.n)player.y--;
+  draw();
+  if(player.x===exit.x&&player.y===exit.y){
+    clearInterval(interval);
+    score+=timer*10*level;
+    document.getElementById('score').textContent=score;
+    showMsg('🎉 ¡Escapaste!',`Completaste el nivel ${level}. +${timer*10*level} puntos`);
+    level++;
+    document.getElementById('level').textContent=level;
+  }
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='d')move(1,0);
+  if(e.key==='ArrowLeft'||e.key==='a')move(-1,0);
+  if(e.key==='ArrowDown'||e.key==='s')move(0,1);
+  if(e.key==='ArrowUp'||e.key==='w')move(0,-1);
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
+});
+
+function tick(){
+  if(paused)return;
+  timer--;
+  document.getElementById('timer').textContent=timer;
+  if(timer<=0){clearInterval(interval);showMsg('⏰ ¡Tiempo!','Se acabó el tiempo. Intenta de nuevo.');}
+}
+
+function startGame(){
+  clearInterval(interval);
+  genMaze();
+  player={x:0,y:0};
+  exit={x:COLS-1,y:ROWS-1};
+  timer=Math.max(30,70-level*3);
+  paused=false; running=true;
+  document.getElementById('timer').textContent=timer;
+  document.getElementById('level').textContent=level;
+  draw();
+  interval=setInterval(tick,1000);
+}
+
+function togglePause(){paused=!paused;}
+function showMsg(t,b){document.getElementById('msg-title').textContent=t;document.getElementById('msg-body').textContent=b;document.getElementById('msg').style.display='flex';}
+function closeMsg(){document.getElementById('msg').style.display='none';startGame();}
+
+startGame();
+</script>
+</body>
+</html>
